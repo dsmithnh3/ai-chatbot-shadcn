@@ -17,5 +17,16 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-  return signIn("guest", { redirect: true, redirectTo: redirectUrl });
+  try {
+    await signIn("guest", { redirect: false });
+    return NextResponse.redirect(new URL(redirectUrl, request.url));
+  } catch (error) {
+    // If signIn throws a redirect error (which it shouldn't with redirect: false, but just in case)
+    // or any other error, we should handle it.
+    // However, signIn with redirect: false might not throw for credentials.
+    console.error("Guest login error:", error);
+    return NextResponse.redirect(
+      new URL("/login?error=GuestLoginFailed", request.url)
+    );
+  }
 }

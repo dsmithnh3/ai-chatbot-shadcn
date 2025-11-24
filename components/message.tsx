@@ -309,6 +309,8 @@ export const PreviewMessage = memo(
   }
 );
 
+import { Loader } from "./elements/loader";
+
 export const ThinkingMessage = () => {
   const role = "assistant";
 
@@ -328,7 +330,8 @@ export const ThinkingMessage = () => {
         </div>
 
         <div className="flex w-full flex-col gap-2 md:gap-4">
-          <div className="p-0 text-muted-foreground text-sm">
+          <div className="flex items-center gap-2 text-muted-foreground text-sm">
+            <Loader />
             Thinking...
           </div>
         </div>
@@ -336,4 +339,3 @@ export const ThinkingMessage = () => {
     </motion.div>
   );
 };
-

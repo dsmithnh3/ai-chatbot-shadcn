@@ -38,11 +38,13 @@ import { generateHashedPassword } from "./utils";
 // use the Drizzle adapter for Auth.js / NextAuth
 // https://authjs.dev/reference/adapter/drizzle
 
-// biome-ignore lint: Forbidden non-null assertion.
-const client = postgres(process.env.POSTGRES_URL!);
-const db = drizzle(client);
+const client = process.env.POSTGRES_URL
+  ? postgres(process.env.POSTGRES_URL)
+  : null;
+const db = client ? drizzle(client) : null;
 
 export async function getUser(email: string): Promise<User[]> {
+  if (!db) return [];
   try {
     return await db.select().from(user).where(eq(user.email, email));
   } catch (_error) {
@@ -54,6 +56,7 @@ export async function getUser(email: string): Promise<User[]> {
 }
 
 export async function createUser(email: string, password: string) {
+  if (!db) return [];
   const hashedPassword = generateHashedPassword(password);
 
   try {
@@ -66,6 +69,16 @@ export async function createUser(email: string, password: string) {
 export async function createGuestUser() {
   const email = `guest-${Date.now()}`;
   const password = generateHashedPassword(generateUUID());
+
+  if (!db) {
+    return [
+      {
+        id: generateUUID(),
+        email,
+        password,
+      },
+    ];
+  }
 
   try {
     return await db.insert(user).values({ email, password }).returning({
@@ -91,6 +104,9 @@ export async function saveChat({
   title: string;
   visibility: VisibilityType;
 }) {
+  if (!db) {
+    return;
+  }
   try {
     return await db.insert(chat).values({
       id,
@@ -105,6 +121,9 @@ export async function saveChat({
 }
 
 export async function deleteChatById({ id }: { id: string }) {
+  if (!db) {
+    return [];
+  }
   try {
     await db.delete(vote).where(eq(vote.chatId, id));
     await db.delete(message).where(eq(message.chatId, id));
@@ -124,6 +143,9 @@ export async function deleteChatById({ id }: { id: string }) {
 }
 
 export async function deleteAllChatsByUserId({ userId }: { userId: string }) {
+  if (!db) {
+    return { deletedCount: 0 };
+  }
   try {
     const userChats = await db
       .select({ id: chat.id })
@@ -134,7 +156,7 @@ export async function deleteAllChatsByUserId({ userId }: { userId: string }) {
       return { deletedCount: 0 };
     }
 
-    const chatIds = userChats.map(c => c.id);
+    const chatIds = userChats.map((c) => c.id);
 
     await db.delete(vote).where(inArray(vote.chatId, chatIds));
     await db.delete(message).where(inArray(message.chatId, chatIds));
@@ -165,6 +187,12 @@ export async function getChatsByUserId({
   startingAfter: string | null;
   endingBefore: string | null;
 }) {
+  if (!db) {
+    return {
+      chats: [],
+      hasMore: false,
+    };
+  }
   try {
     const extendedLimit = limit + 1;
 
@@ -231,6 +259,9 @@ export async function getChatsByUserId({
 }
 
 export async function getChatById({ id }: { id: string }) {
+  if (!db) {
+    return null;
+  }
   try {
     const [selectedChat] = await db.select().from(chat).where(eq(chat.id, id));
     if (!selectedChat) {
@@ -244,6 +275,9 @@ export async function getChatById({ id }: { id: string }) {
 }
 
 export async function saveMessages({ messages }: { messages: DBMessage[] }) {
+  if (!db) {
+    return;
+  }
   try {
     return await db.insert(message).values(messages);
   } catch (_error) {
@@ -252,6 +286,9 @@ export async function saveMessages({ messages }: { messages: DBMessage[] }) {
 }
 
 export async function getMessagesByChatId({ id }: { id: string }) {
+  if (!db) {
+    return [];
+  }
   try {
     return await db
       .select()
@@ -275,6 +312,9 @@ export async function voteMessage({
   messageId: string;
   type: "up" | "down";
 }) {
+  if (!db) {
+    return;
+  }
   try {
     const [existingVote] = await db
       .select()
@@ -298,6 +338,9 @@ export async function voteMessage({
 }
 
 export async function getVotesByChatId({ id }: { id: string }) {
+  if (!db) {
+    return [];
+  }
   try {
     return await db.select().from(vote).where(eq(vote.chatId, id));
   } catch (_error) {
@@ -321,6 +364,9 @@ export async function saveDocument({
   content: string;
   userId: string;
 }) {
+  if (!db) {
+    return [];
+  }
   try {
     return await db
       .insert(document)
@@ -339,6 +385,9 @@ export async function saveDocument({
 }
 
 export async function getDocumentsById({ id }: { id: string }) {
+  if (!db) {
+    return [];
+  }
   try {
     const documents = await db
       .select()
@@ -356,6 +405,9 @@ export async function getDocumentsById({ id }: { id: string }) {
 }
 
 export async function getDocumentById({ id }: { id: string }) {
+  if (!db) {
+    return null;
+  }
   try {
     const [selectedDocument] = await db
       .select()
@@ -379,6 +431,9 @@ export async function deleteDocumentsByIdAfterTimestamp({
   id: string;
   timestamp: Date;
 }) {
+  if (!db) {
+    return [];
+  }
   try {
     await db
       .delete(suggestion)
@@ -406,6 +461,9 @@ export async function saveSuggestions({
 }: {
   suggestions: Suggestion[];
 }) {
+  if (!db) {
+    return;
+  }
   try {
     return await db.insert(suggestion).values(suggestions);
   } catch (_error) {
@@ -421,6 +479,9 @@ export async function getSuggestionsByDocumentId({
 }: {
   documentId: string;
 }) {
+  if (!db) {
+    return [];
+  }
   try {
     return await db
       .select()
@@ -435,6 +496,9 @@ export async function getSuggestionsByDocumentId({
 }
 
 export async function getMessageById({ id }: { id: string }) {
+  if (!db) {
+    return [];
+  }
   try {
     return await db.select().from(message).where(eq(message.id, id));
   } catch (_error) {
@@ -452,6 +516,9 @@ export async function deleteMessagesByChatIdAfterTimestamp({
   chatId: string;
   timestamp: Date;
 }) {
+  if (!db) {
+    return;
+  }
   try {
     const messagesToDelete = await db
       .select({ id: message.id })
@@ -492,6 +559,9 @@ export async function updateChatVisibilityById({
   chatId: string;
   visibility: "private" | "public";
 }) {
+  if (!db) {
+    return;
+  }
   try {
     return await db.update(chat).set({ visibility }).where(eq(chat.id, chatId));
   } catch (_error) {
@@ -510,6 +580,9 @@ export async function updateChatLastContextById({
   // Store merged server-enriched usage object
   context: AppUsage;
 }) {
+  if (!db) {
+    return;
+  }
   try {
     return await db
       .update(chat)
@@ -528,6 +601,9 @@ export async function getMessageCountByUserId({
   id: string;
   differenceInHours: number;
 }) {
+  if (!db) {
+    return 0;
+  }
   try {
     const twentyFourHoursAgo = new Date(
       Date.now() - differenceInHours * 60 * 60 * 1000
@@ -562,6 +638,9 @@ export async function createStreamId({
   streamId: string;
   chatId: string;
 }) {
+  if (!db) {
+    return;
+  }
   try {
     await db
       .insert(stream)
@@ -575,6 +654,9 @@ export async function createStreamId({
 }
 
 export async function getStreamIdsByChatId({ chatId }: { chatId: string }) {
+  if (!db) {
+    return [];
+  }
   try {
     const streamIds = await db
       .select({ id: stream.id })
